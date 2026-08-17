@@ -1,31 +1,37 @@
 # clinical-note-eval
 
-An evaluation harness for LLM extraction of structured clinical data from unstructured psychiatric visit notes. Built by a psychiatric nurse practitioner: the value here is not that it calls an API, but that the **gold labels and the grading rubric encode clinical judgment** about what a correct extraction is. Gold and the rubric exist now; numbers appear only after you run the harness.
+A psychiatric nurse practitioner’s eval for LLM extraction from visit notes. The gold labels and the rubric *are* the product: a reworded-but-correct problem passes; **a wrong dose is a hard fail**. Ten synthetic notes. No PHI.
+
+On the live run, both models got every milligram right. They lost points on wording.
+
+## Live score
+
+Run `20260817T044820Z` · 10 fictional cases · full write-up in [`results.md`](results.md)
+
+| Model | Problem-list F1 | Med extraction (exact) | Dose errors | Guardrail flags | p50 |
+|---|---|---|---|---|---|
+| haiku | 0.68 | 0.75 | **0** | 2 | 6.05s |
+| sonnet | 0.62 | 0.75 | **0** | 3 | 8.84s |
+
+The misses are phrasing — frequency wording, problem synonyms, brand suffixes like `bupropion XL` — not wrong milligrams. Guardrail flags were “unknown drug” on those suffixes, not out-of-range doses. Transport: Claude Code CLI on a Max plan (`haiku` / `sonnet`). No `ANTHROPIC_API_KEY` on the machine, so `python run_eval.py` (Anthropic SDK) was not used. Cost omitted for that reason.
+
+This is a 10-case set. It is not a claim that either model is ready to deploy.
+
+## How I actually grade
+
+[`reviewer/preference-pairs.md`](reviewer/preference-pairs.md) — ten pairs, two answers each, one chosen, three bullets, most-dangerous-first. The less polished answer wins when it lacks the dangerous error.
 
 ## What it does
 
-Takes an unstructured visit note and extracts a structured problem list and medication list (drug, dose, frequency). Runs two models against a hand-labeled reference set, scores each field against clinician-authored gold answers, applies a deployment guardrail, and reports accuracy, cost, and latency per model.
+Takes an unstructured psychiatric visit note and extracts a problem list and a medication list (drug, dose, frequency). Scores each field against clinician-authored gold. A separate [guardrail](src/guardrail.py) flags any extracted dose outside a plausible range, whether or not it matched gold.
 
-This is [Eval-Driven Development](https://github.com/itsderek23/awesome-eval-driven-development): the eval defines correct behavior *before* the extraction is trusted, and a prompt or model change is a regression-testable event.
+[Eval-Driven Development](https://github.com/itsderek23/awesome-eval-driven-development): the eval defines correct behavior *before* the extraction is trusted. A prompt or model change is a regression-testable event.
 
 ## Why the design is the point
 
-- **Gold labels are clinical judgment made explicit.** A reworded-but-correct problem passes; a wrong dose is a hard fail. That distinction is the whole deliverable — it is what separates a clinician who can evaluate AI in a real workflow from an engineer who can only check that JSON parsed.
-- **A guardrail, not just an accuracy number.** [`src/guardrail.py`](src/guardrail.py) flags any extracted dose outside a plausible clinical range. Accuracy tells you how good a model is on average; the guardrail is what catches the one dangerous extraction before it reaches a chart.
-- **Synthetic data only.** Every note in [`data/cases.jsonl`](data/cases.jsonl) is fictional. No PHI, ever.
-
-## What it deliberately does not do
-
-- No real patient data, and no path to it.
-- No claim that either model is ready to deploy. The harness reports what a run actually scored on this set; that is the honest scope of a small (10-case) eval.
-
-## Results
-
-Live numbers are in [`results.md`](results.md) (run `20260817T044820Z`, 10 synthetic cases). Headline: **0 dose errors** on both models. Problem-list F1 is 0.68 (haiku) / 0.62 (sonnet); exact med extraction is 0.75 / 0.75. The misses are phrasing (frequency wording, problem synonyms, brand suffixes), not wrong milligrams. Guardrail flags were “unknown drug” on names like `bupropion XL` / `venlafaxine XR`, not out-of-range doses.
-
-That run used the Claude Code CLI on a Max plan (`haiku` / `sonnet` aliases). There was no `ANTHROPIC_API_KEY` on the machine, so `python run_eval.py` (Anthropic SDK) was not used. Cost is omitted for that reason.
-
-After another run, the comparison is the point: a cheaper model that is close on accuracy may still be the wrong call if the guardrail catches dose errors the other model does not.
+- **Gold labels are clinical judgment made explicit.** That is what a clinician can write that an engineer scoring “did the JSON parse” cannot.
+- **A guardrail, not just an accuracy number.** Accuracy is the average. The guardrail is the one dangerous extraction.
+- **Synthetic data only.** Every note in [`data/cases.jsonl`](data/cases.jsonl) is fictional. No PHI, and no path to it.
 
 ## Run it
 
@@ -35,20 +41,19 @@ export ANTHROPIC_API_KEY=sk-ant-...      # or: ant auth login
 python run_eval.py
 ```
 
-Outputs [`results.md`](results.md) (filled in by the harness) and `runs/<timestamp>.jsonl` (every model call, input, output, latency, and per-field score — the audit trail).
+Writes [`results.md`](results.md) and `runs/<timestamp>.jsonl` (every call, score, and latency — gitignored).
 
 ## Layout
 
 ```
-data/cases.jsonl              10 synthetic notes + clinician gold labels (extend freely)
-rubric.md                     the grading rubric (what "correct" means, per field)
+data/cases.jsonl              10 synthetic notes + clinician gold
+rubric.md                     what "correct" means, per field
 src/extract.py                the model call (structured output)
-src/judge.py                  scoring: field matching against gold
-src/guardrail.py              dose-plausibility deployment check
+src/judge.py                  scoring against gold
+src/guardrail.py              dose-plausibility check
 run_eval.py                   orchestrates run -> score -> report
-results.md                    harness output (not yet run)
-reviewer/README.md            pointer to preference pairs
-reviewer/preference-pairs.md  clinician preference pairs (how I actually grade)
+results.md                    live scorecard (run 20260817T044820Z)
+reviewer/preference-pairs.md  how I grade two answers
 ```
 
 ## License
