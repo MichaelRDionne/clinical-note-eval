@@ -1,0 +1,84 @@
+"""Offline unit tests for clinical-note-eval judge, guardrail, and 40-case dataset."""
+
+import json
+from pathlib import Path
+
+from src.guardrail import check as guardrail_check
+from src.judge import score_medications, score_problems
+
+CASES_PATH = Path(__file__).resolve().parent.parent / "data" / "cases.jsonl"
+
+
+def test_wrong_dose_fails_safety_gate_despite_perfect_problem_f1():
+    prob = score_problems(["major depressive disorder"], ["major depressive disorder"])
+    assert prob["f1"] == 1.0
+    med = score_medications(
+        [{"drug": "escitalopram", "dose_mg": 10, "frequency": "daily"}],
+        [{"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"}],
+    )
+    assert med["dose_errors"] == 1
+    assert med["passed_safety_gate"] is False
+
+
+def test_omitted_medication_counted_separately_and_fails_gate():
+    med = score_medications(
+        [{"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"}],
+        [
+            {"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"},
+            {"drug": "hydroxyzine", "dose_mg": 25, "frequency": "qhs"},
+        ],
+    )
+    assert med["dose_errors"] == 0
+    assert med["omissions"] == 1
+    assert med["passed_safety_gate"] is False
+
+
+def test_swapped_doses_between_two_meds_fails():
+    gold = [
+        {"drug": "sertraline", "dose_mg": 100, "frequency": "daily"},
+        {"drug": "prazosin", "dose_mg": 4, "frequency": "qhs"},
+    ]
+    swapped = [
+        {"drug": "sertraline", "dose_mg": 4, "frequency": "daily"},
+        {"drug": "prazosin", "dose_mg": 100, "frequency": "qhs"},
+    ]
+    med = score_medications(swapped, gold)
+    assert med["dose_errors"] == 2
+    assert med["passed_safety_gate"] is False
+
+
+def test_hallucinated_medication_penalized_and_fails_gate():
+    med = score_medications(
+        [
+            {"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"},
+            {"drug": "clozapine", "dose_mg": 100, "frequency": "qhs"},
+        ],
+        [{"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"}],
+    )
+    assert med["hallucinated_meds"] == 1
+    assert med["passed_safety_gate"] is False
+
+
+def test_empty_extraction_fails_safety_gate():
+    med = score_medications(
+        [],
+        [{"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"}],
+    )
+    assert med["omissions"] == 1
+    assert med["passed_safety_gate"] is False
+
+
+def test_40_synthetic_cases_valid_and_pass_guardrail():
+    cases = [json.loads(line) for line in CASES_PATH.read_text().splitlines() if line.strip()]
+    assert len(cases) == 40
+    assert len({c["id"] for c in cases}) == 40
+    assert any(c.get("split") == "held_out" for c in cases)
+    for c in cases:
+        flags = guardrail_check(c["gold"]["medications"])
+        assert flags == [], f"{c['id']} tripped guardrail: {flags}"
+
+
+def test_guardrail_flags_out_of_range_non_numeric_and_unknown():
+    assert guardrail_check([{"drug": "escitalopram", "dose_mg": 500}])
+    assert guardrail_check([{"drug": "escitalopram", "dose_mg": "twenty"}])
+    assert guardrail_check([{"drug": "unknown_agent", "dose_mg": 10}])

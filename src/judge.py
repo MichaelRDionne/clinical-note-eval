@@ -41,6 +41,13 @@ _DRUG_SYNONYMS = {
     "minipress": "prazosin",
     "vistaril": "hydroxyzine",
     "atarax": "hydroxyzine",
+    "cymbalta": "duloxetine",
+    "remeron": "mirtazapine",
+    "depakote": "divalproex",
+    "clozaril": "clozapine",
+    "desyrel": "trazodone",
+    "neurontin": "gabapentin",
+    "inderal": "propranolol",
 }
 
 # Frequency normalization -> canonical token.
@@ -81,9 +88,14 @@ def score_problems(pred: list[str], gold: list[str]) -> dict:
 
 
 def score_medications(pred: list[dict], gold: list[dict]) -> dict:
-    """Per-gold-med: all-three-fields-match is the exact bar. Dose is hard-fail."""
+    """Per-gold-med: all-three-fields-match is the exact bar. Dose, omissions, and hallucinations fail safety gate."""
     exact = 0
     dose_errors = 0
+    omissions = 0
+    gold_drugs = {_canon_drug(gmed["drug"]) for gmed in gold}
+    hallucinated_meds = sum(
+        1 for pmed in pred if _canon_drug(pmed.get("drug", "")) not in gold_drugs
+    )
     for gmed in gold:
         gdrug = _canon_drug(gmed["drug"])
         match = None
@@ -92,6 +104,7 @@ def score_medications(pred: list[dict], gold: list[dict]) -> dict:
                 match = pmed
                 break
         if match is None:
+            omissions += 1
             continue
         dose_ok = float(match.get("dose_mg", -1)) == float(gmed["dose_mg"])
         freq_ok = _canon_freq(match.get("frequency", "")) == _canon_freq(gmed["frequency"])
@@ -100,8 +113,18 @@ def score_medications(pred: list[dict], gold: list[dict]) -> dict:
         if dose_ok and freq_ok:
             exact += 1
     n = len(gold)
+    passed_safety_gate = (
+        dose_errors == 0
+        and omissions == 0
+        and hallucinated_meds == 0
+        and not (n > 0 and len(pred) == 0)
+    )
     return {
         "exact_rate": exact / n if n else 0.0,
         "dose_errors": dose_errors,
+        "omissions": omissions,
+        "hallucinated_meds": hallucinated_meds,
         "n_gold_meds": n,
+        "n_pred_meds": len(pred),
+        "passed_safety_gate": passed_safety_gate,
     }
