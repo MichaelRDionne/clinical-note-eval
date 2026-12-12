@@ -59,3 +59,9 @@ reviewer/preference-pairs.md  how I grade two answers
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+
+## Expanded 40-Case Suite & Offline Safety CI
+- `data/cases.jsonl`: 40 fictional psychiatric notes (`20 dev`, `20 held_out`) covering discontinued meds, tapers, negation, uncertainty, and corrections.
+- `src/judge.py`: tracks `omissions`, `hallucinated_meds`, and `passed_safety_gate` independently of problem F1.
+- Offline demo & tests: `python3 run_eval.py --offline-demo` and `PYTHONPATH=. pytest -v` (enforced in `.github/workflows/tests.yml`).

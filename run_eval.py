@@ -55,7 +55,7 @@ def run() -> None:
 
     summary = {}
     for model in MODELS:
-        f1s, med_rates, dose_errs, guardrail_flags, costs, latencies = [], [], [], 0, [], []
+        f1s, med_rates, dose_errs, omissions, hallucinations, gate_passes, gold_meds, guardrail_flags, costs, latencies = [], [], 0, 0, 0, 0, 0, 0, [], []
         for case in cases:
             pred, meta = extract.extract(case["note"], model)
             prob = judge.score_problems(pred["problems"], case["gold"]["problems"])
@@ -65,6 +65,10 @@ def run() -> None:
             f1s.append(prob["f1"])
             med_rates.append(meds["exact_rate"])
             dose_errs += meds["dose_errors"]
+            omissions += meds["omissions"]
+            hallucinations += meds["hallucinated_meds"]
+            gold_meds += meds["n_gold_meds"]
+            gate_passes += int(meds["passed_safety_gate"])
             guardrail_flags += len(flags)
             costs.append(cost_usd(model, meta["input_tokens"], meta["output_tokens"]))
             latencies.append(meta["latency_s"])
@@ -79,6 +83,10 @@ def run() -> None:
             "problem_f1": statistics.mean(f1s),
             "med_exact": statistics.mean(med_rates),
             "dose_errors": dose_errs,
+            "omissions": omissions,
+            "hallucinated_meds": hallucinations,
+            "n_gold_meds": gold_meds,
+            "safety_gate_pass_rate": gate_passes / len(cases) if cases else 0.0,
             "guardrail_flags": guardrail_flags,
             "cost_per_case": statistics.mean(costs),
             "p50_latency": statistics.median(latencies),
@@ -94,13 +102,14 @@ def write_report(summary: dict, n_cases: int, ts: str) -> None:
         "",
         f"Run `{ts}` over {n_cases} synthetic cases. Regenerate with `python run_eval.py`.",
         "",
-        "| Model | Problem-list F1 | Med extraction (exact) | Dose errors | Guardrail flags | Cost / case | p50 latency |",
-        "|---|---|---|---|---|---|---|",
+        "| Model | Problem-list F1 | Med extraction (exact) | Dose errors | Omissions | Hallucinated meds | Safety gate | Guardrail flags | Cost / case | p50 latency |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for model, s in summary.items():
         lines.append(
             f"| {model} | {s['problem_f1']:.2f} | {s['med_exact']:.2f} | "
-            f"{s['dose_errors']} | {s['guardrail_flags']} | "
+            f"{s['dose_errors']} | {s['omissions']} | {s['hallucinated_meds']} | "
+            f"{s['safety_gate_pass_rate']:.0%} | {s['guardrail_flags']} | "
             f"${s['cost_per_case']:.4f} | {s['p50_latency']:.2f}s |"
         )
     lines += [
