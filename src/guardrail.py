@@ -27,6 +27,14 @@ _DOSE_RANGE = {
     "prazosin": (1, 20),
     "hydroxyzine": (10, 100),
     "lisdexamfetamine": (20, 70),
+    "duloxetine": (20, 120),
+    "mirtazapine": (7.5, 45),
+    "divalproex": (250, 2000),
+    "clozapine": (12.5, 900),
+    "lithium": (150, 1800),
+    "trazodone": (25, 400),
+    "gabapentin": (100, 3600),
+    "propranolol": (10, 320),
 }
 
 
