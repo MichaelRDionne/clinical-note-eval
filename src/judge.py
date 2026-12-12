@@ -106,7 +106,10 @@ def score_medications(pred: list[dict], gold: list[dict]) -> dict:
         if match is None:
             omissions += 1
             continue
-        dose_ok = float(match.get("dose_mg", -1)) == float(gmed["dose_mg"])
+        try:
+            dose_ok = float(match.get("dose_mg")) == float(gmed["dose_mg"])
+        except (TypeError, ValueError):
+            dose_ok = False
         freq_ok = _canon_freq(match.get("frequency", "")) == _canon_freq(gmed["frequency"])
         if not dose_ok:
             dose_errors += 1

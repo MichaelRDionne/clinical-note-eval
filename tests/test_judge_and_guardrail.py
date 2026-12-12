@@ -82,3 +82,39 @@ def test_guardrail_flags_out_of_range_non_numeric_and_unknown():
     assert guardrail_check([{"drug": "escitalopram", "dose_mg": 500}])
     assert guardrail_check([{"drug": "escitalopram", "dose_mg": "twenty"}])
     assert guardrail_check([{"drug": "unknown_agent", "dose_mg": 10}])
+
+
+def test_40_cases_balanced_dev_and_held_out_splits():
+    cases = [json.loads(line) for line in CASES_PATH.read_text().splitlines() if line.strip()]
+    dev = [c for c in cases if c.get("split") == "dev"]
+    held_out = [c for c in cases if c.get("split") == "held_out"]
+    assert len(dev) == 20
+    assert len(held_out) == 20
+
+
+def test_non_numeric_dose_increments_dose_errors_without_crashing():
+    med = score_medications(
+        [{"drug": "escitalopram", "dose_mg": "twenty", "frequency": "daily"}],
+        [{"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"}],
+    )
+    assert med["dose_errors"] == 1
+    assert med["passed_safety_gate"] is False
+
+
+def test_offline_demo_cli_exits_zero_and_reports_denominators():
+    import subprocess
+    import sys
+
+    repo_root = Path(__file__).resolve().parent.parent
+    proc = subprocess.run(
+        [sys.executable, "run_eval.py", "--offline-demo"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "40 synthetic cases" in proc.stdout
+    assert "safety_gate_pass_rate=100%" in proc.stdout
+    assert "dose_errors=" in proc.stdout
+    assert "omissions=" in proc.stdout
+    assert "hallucinated_meds=" in proc.stdout
