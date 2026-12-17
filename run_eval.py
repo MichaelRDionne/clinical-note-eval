@@ -18,10 +18,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent / "src"))
+sys.path.insert(0, str(Path(__file__).parent))
 
-import guardrail  # noqa: E402
-import judge  # noqa: E402
+from src import guardrail, judge  # noqa: E402
 
 MODELS = ["claude-haiku-4-5", "claude-sonnet-5"]
 
@@ -45,7 +44,7 @@ def cost_usd(model: str, in_tok: int, out_tok: int) -> float:
 
 
 def run() -> None:
-    import extract  # noqa: E402
+    from src import extract  # noqa: E402
 
     cases = load_cases()
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
