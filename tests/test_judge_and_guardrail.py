@@ -118,3 +118,61 @@ def test_offline_demo_cli_exits_zero_and_reports_denominators():
     assert "dose_errors=" in proc.stdout
     assert "omissions=" in proc.stdout
     assert "hallucinated_meds=" in proc.stdout
+
+
+# --- Hardening: brand-name guardrail, non-finite doses, one-to-one med matching (synthetic only) ---
+
+
+def test_guardrail_checks_brand_name_dose_against_generic_range():
+    flags = guardrail_check([{"drug": "Lexapro", "dose_mg": 200, "frequency": "daily"}])
+    assert flags == [
+        {"drug": "escitalopram", "dose_mg": 200.0, "reason": "outside plausible range 5-30 mg"}
+    ]
+    assert guardrail_check([{"drug": "Lexapro", "dose_mg": 20, "frequency": "daily"}]) == []
+    assert guardrail_check([{"drug": "Effexor XR", "dose_mg": 37.5, "frequency": "daily"}]) == []
+
+
+def test_guardrail_flags_non_finite_dose():
+    for bad in (float("nan"), float("inf"), "NaN"):
+        flags = guardrail_check([{"drug": "sertraline", "dose_mg": bad, "frequency": "daily"}])
+        assert len(flags) == 1, bad
+    # json.loads accepts the NaN literal, so this can arrive straight from a parsed response.
+    parsed = json.loads('[{"drug": "sertraline", "dose_mg": NaN, "frequency": "daily"}]')
+    assert guardrail_check(parsed) == [{"drug": "sertraline", "reason": "dose not finite"}]
+
+
+def test_conflicting_duplicate_line_fails_gate_in_either_order():
+    gold = [{"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"}]
+    right = {"drug": "escitalopram", "dose_mg": 20, "frequency": "daily"}
+    wrong = {"drug": "Lexapro", "dose_mg": 200, "frequency": "daily"}
+    for pred in ([right, wrong], [wrong, right]):
+        med = score_medications(pred, gold)
+        assert med["dose_errors"] == 0
+        assert med["exact_rate"] == 1.0
+        assert med["duplicate_meds"] == 1
+        assert med["passed_safety_gate"] is False
+
+
+def test_split_dose_regimen_matches_one_to_one():
+    gold = [
+        {"drug": "quetiapine", "dose_mg": 25, "frequency": "every morning"},
+        {"drug": "quetiapine", "dose_mg": 100, "frequency": "qhs"},
+    ]
+    pred = [
+        {"drug": "Seroquel", "dose_mg": 100, "frequency": "at bedtime"},
+        {"drug": "quetiapine", "dose_mg": 25, "frequency": "daily"},
+    ]
+    med = score_medications(pred, gold)
+    assert med["exact_rate"] == 1.0
+    assert med["dose_errors"] == 0
+    assert med["duplicate_meds"] == 0
+    assert med["passed_safety_gate"] is True
+
+
+def test_extra_line_for_drug_already_in_gold_is_not_silently_ignored():
+    gold = [{"drug": "clozapine", "dose_mg": 300, "frequency": "qhs"}]
+    pred = gold + [{"drug": "clozapine", "dose_mg": 100, "frequency": "qhs"}]
+    med = score_medications(pred, gold)
+    assert med["hallucinated_meds"] == 0
+    assert med["duplicate_meds"] == 1
+    assert med["passed_safety_gate"] is False
