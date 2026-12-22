@@ -39,13 +39,14 @@ def load_cases() -> list[dict]:
 
 
 def cost_usd(model: str, in_tok: int, out_tok: int) -> float:
-    pin, pout = PRICE[model]
+    pin, pout = PRICE.get(model, (0.0, 0.0))
     return (in_tok * pin + out_tok * pout) / 1_000_000
 
 
-def run() -> None:
+def run(models: list[str] | None = None) -> None:
     from src import extract  # noqa: E402
 
+    active_models = models or MODELS
     cases = load_cases()
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     runs_dir = ROOT / "runs"
@@ -53,7 +54,7 @@ def run() -> None:
     audit = open(runs_dir / f"{ts}.jsonl", "w")
 
     summary = {}
-    for model in MODELS:
+    for model in active_models:
         f1s, med_rates, dose_errs, omissions, hallucinations, gate_passes, gold_meds, guardrail_flags, costs, latencies = [], [], 0, 0, 0, 0, 0, 0, [], []
         for case in cases:
             pred, meta = extract.extract(case["note"], model)
@@ -169,10 +170,11 @@ def run_offline_demo() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline-demo", action="store_true", help="Run deterministic offline demo without API calls.")
+    parser.add_argument("--models", nargs="+", default=None, help="Override model IDs (supports claude-*, gpt-*, o1/o3/o4-*, gemini-*).")
     args = parser.parse_args()
     if args.offline_demo:
         return run_offline_demo()
-    run()
+    run(models=args.models)
     return 0
 
 

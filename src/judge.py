@@ -59,6 +59,16 @@ _FREQ = {
 }
 
 
+import re
+
+_ORAL_RELEASE_RE = re.compile(r"\b(xl|sr|xr|er|dr|cr|la|odt|ir)\b\.?$", re.IGNORECASE)
+_DEPOT_RE = re.compile(
+    r"\b(sustenna|trinza|hafyera|maintena|asimtufii|consta|aristada|perseris|uzedy|"
+    r"decanoate|palmitate|pamoate|lauroxil|enanthate|depot|lai)\b",
+    re.IGNORECASE,
+)
+
+
 def _norm(s: str) -> str:
     return " ".join(s.strip().lower().split())
 
@@ -70,7 +80,12 @@ def _canon_problem(p: str) -> str:
 
 def _canon_drug(d: str) -> str:
     n = _norm(d)
-    return _DRUG_SYNONYMS.get(n, n)
+    if n in _DRUG_SYNONYMS:
+        return _DRUG_SYNONYMS[n]
+    if _DEPOT_RE.search(n):
+        return n
+    base = _norm(_ORAL_RELEASE_RE.sub("", n))
+    return _DRUG_SYNONYMS.get(base, base)
 
 
 def _canon_freq(f: str) -> str:

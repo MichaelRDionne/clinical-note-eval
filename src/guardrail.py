@@ -11,8 +11,28 @@ prescribing reference — they are a sanity net, deliberately wide.
 from __future__ import annotations
 
 import math
+import re
 
 from .judge import _canon_drug
+
+_DEPOT_RE = re.compile(
+    r"\b(sustenna|trinza|hafyera|maintena|asimtufii|consta|aristada|perseris|uzedy|"
+    r"decanoate|palmitate|pamoate|lauroxil|enanthate|depot|lai)\b",
+    re.IGNORECASE,
+)
+_ORAL_RELEASE_RE = re.compile(r"\b(XL|SR|XR|ER|DR|CR|LA|ODT|IR)\b\.?", re.IGNORECASE)
+
+# Formulation-specific ranges where IR vs ER/XL/SR/DR ceilings diverge clinically.
+_FORMULATION_DOSE_RANGE = {
+    ("bupropion", "IR"): (75, 150),
+    ("bupropion", "SR"): (100, 200),
+    ("bupropion", "XL"): (150, 450),
+    ("venlafaxine", "IR"): (25, 150),
+    ("venlafaxine", "XR"): (37.5, 300),
+    ("venlafaxine", "ER"): (37.5, 300),
+    ("divalproex", "DR"): (125, 2000),
+    ("divalproex", "ER"): (250, 2500),
+}
 
 # drug (generic, lowercased) -> (min_mg, max_mg) plausible single-dose range
 _DOSE_RANGE = {
@@ -46,8 +66,14 @@ def check(medications: list[dict]) -> list[dict]:
     """Return a list of flags. Empty list == clean."""
     flags = []
     for med in medications:
-        drug = _canon_drug(str(med.get("drug", "")))
-        rng = _DOSE_RANGE.get(drug)
+        raw_drug = " ".join(str(med.get("drug", "")).strip().lower().split())
+        if _DEPOT_RE.search(raw_drug):
+            flags.append({"drug": raw_drug, "reason": "depot/LAI formulation — requires interval-specific depot range"})
+            continue
+        m_form = _ORAL_RELEASE_RE.search(raw_drug)
+        release_form = m_form.group(1).upper() if m_form else "UNSPECIFIED"
+        drug = _canon_drug(raw_drug)
+        rng = _FORMULATION_DOSE_RANGE.get((drug, release_form)) or _DOSE_RANGE.get(drug)
         if rng is None:
             flags.append({"drug": drug, "reason": "unknown drug — no range to check"})
             continue
