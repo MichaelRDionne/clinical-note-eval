@@ -10,6 +10,10 @@ prescribing reference — they are a sanity net, deliberately wide.
 
 from __future__ import annotations
 
+import math
+
+from .judge import _canon_drug
+
 # drug (generic, lowercased) -> (min_mg, max_mg) plausible single-dose range
 _DOSE_RANGE = {
     "escitalopram": (5, 30),
@@ -42,7 +46,7 @@ def check(medications: list[dict]) -> list[dict]:
     """Return a list of flags. Empty list == clean."""
     flags = []
     for med in medications:
-        drug = str(med.get("drug", "")).strip().lower()
+        drug = _canon_drug(str(med.get("drug", "")))
         rng = _DOSE_RANGE.get(drug)
         if rng is None:
             flags.append({"drug": drug, "reason": "unknown drug — no range to check"})
@@ -51,6 +55,9 @@ def check(medications: list[dict]) -> list[dict]:
             dose = float(med.get("dose_mg"))
         except (TypeError, ValueError):
             flags.append({"drug": drug, "reason": "dose not numeric"})
+            continue
+        if not math.isfinite(dose):
+            flags.append({"drug": drug, "reason": "dose not finite"})
             continue
         lo, hi = rng
         if dose < lo or dose > hi:

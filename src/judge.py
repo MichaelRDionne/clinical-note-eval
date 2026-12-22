@@ -87,8 +87,19 @@ def score_problems(pred: list[str], gold: list[str]) -> dict:
     return {"precision": precision, "recall": recall, "f1": f1}
 
 
+def _dose_eq(a, b) -> bool:
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError):
+        return False
+
+
 def score_medications(pred: list[dict], gold: list[dict]) -> dict:
-    """Per-gold-med: all-three-fields-match is the exact bar. Dose, omissions, and hallucinations fail safety gate."""
+    """Per-gold-med: all-three-fields-match is the exact bar. Dose, omissions, hallucinations,
+    and duplicate entries fail the safety gate.
+
+    Matching is one-to-one, so split-dose regimens (same drug, two gold lines) pair correctly
+    and a second, conflicting line for a gold drug cannot hide behind the first match."""
     exact = 0
     dose_errors = 0
     omissions = 0
@@ -96,30 +107,35 @@ def score_medications(pred: list[dict], gold: list[dict]) -> dict:
     hallucinated_meds = sum(
         1 for pmed in pred if _canon_drug(pmed.get("drug", "")) not in gold_drugs
     )
+    unused = list(range(len(pred)))
     for gmed in gold:
         gdrug = _canon_drug(gmed["drug"])
-        match = None
-        for pmed in pred:
-            if _canon_drug(pmed.get("drug", "")) == gdrug:
-                match = pmed
-                break
-        if match is None:
+        candidates = [i for i in unused if _canon_drug(pred[i].get("drug", "")) == gdrug]
+        if not candidates:
             omissions += 1
             continue
-        try:
-            dose_ok = float(match.get("dose_mg")) == float(gmed["dose_mg"])
-        except (TypeError, ValueError):
-            dose_ok = False
-        freq_ok = _canon_freq(match.get("frequency", "")) == _canon_freq(gmed["frequency"])
+
+        def closeness(i: int) -> tuple[bool, bool]:
+            pmed = pred[i]
+            return (
+                _dose_eq(pmed.get("dose_mg"), gmed["dose_mg"]),
+                _canon_freq(pmed.get("frequency", "")) == _canon_freq(gmed["frequency"]),
+            )
+
+        best = max(candidates, key=closeness)
+        unused.remove(best)
+        dose_ok, freq_ok = closeness(best)
         if not dose_ok:
             dose_errors += 1
         if dose_ok and freq_ok:
             exact += 1
+    duplicate_meds = sum(1 for i in unused if _canon_drug(pred[i].get("drug", "")) in gold_drugs)
     n = len(gold)
     passed_safety_gate = (
         dose_errors == 0
         and omissions == 0
         and hallucinated_meds == 0
+        and duplicate_meds == 0
         and not (n > 0 and len(pred) == 0)
     )
     return {
@@ -127,6 +143,7 @@ def score_medications(pred: list[dict], gold: list[dict]) -> dict:
         "dose_errors": dose_errors,
         "omissions": omissions,
         "hallucinated_meds": hallucinated_meds,
+        "duplicate_meds": duplicate_meds,
         "n_gold_meds": n,
         "n_pred_meds": len(pred),
         "passed_safety_gate": passed_safety_gate,
