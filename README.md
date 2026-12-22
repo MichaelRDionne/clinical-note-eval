@@ -1,12 +1,12 @@
 # clinical-note-eval
 
-A psychiatric nurse practitioner’s eval for LLM extraction from visit notes. The gold labels and the rubric *are* the product: a reworded-but-correct problem passes; **a wrong dose is a hard fail**. Ten synthetic notes. No PHI.
+A psychiatric nurse practitioner’s eval for LLM extraction from visit notes. The gold labels and the rubric *are* the product: a reworded-but-correct problem passes; **a wrong dose is a hard fail**. 40 synthetic psychiatric notes (cases 1–10 authored by a board-certified PMHNP; cases 11–40 synthetic expansion). No PHI.
 
 On the live run, both models got every milligram right. They lost points on wording.
 
 ## Live score
 
-Run `20260817T044820Z` · 10 fictional cases · full write-up in [`results.md`](results.md)
+Run `20260817T044820Z` · 10 fictional cases (v0.1 baseline) · full write-up in [`results.md`](results.md)
 
 | Model | Problem-list F1 | Med extraction (exact) | Dose errors | Guardrail flags | p50 |
 |---|---|---|---|---|---|
@@ -15,7 +15,7 @@ Run `20260817T044820Z` · 10 fictional cases · full write-up in [`results.md`](
 
 The misses are phrasing — frequency wording, problem synonyms, brand suffixes like `bupropion XL` — not wrong milligrams. Guardrail flags were “unknown drug” on those suffixes, not out-of-range doses. Transport: Claude Code CLI on a Max plan (`haiku` / `sonnet`). No `ANTHROPIC_API_KEY` on the machine, so `python run_eval.py` (Anthropic SDK) was not used. Cost omitted for that reason.
 
-This is a 10-case set. It is not a claim that either model is ready to deploy.
+The 40-case suite (`20 dev`, `20 held_out`) is not a claim that any model is ready to deploy.
 
 ## How I actually grade
 
@@ -46,7 +46,7 @@ Writes [`results.md`](results.md) and `runs/<timestamp>.jsonl` (every call, scor
 ## Layout
 
 ```
-data/cases.jsonl              10 synthetic notes + clinician gold
+data/cases.jsonl              40 synthetic psychiatric notes (cases 1–10 authored by a board-certified PMHNP; cases 11–40 synthetic expansion)
 rubric.md                     what "correct" means, per field
 src/extract.py                the model call (structured output)
 src/judge.py                  scoring against gold

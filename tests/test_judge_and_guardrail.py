@@ -176,3 +176,17 @@ def test_extra_line_for_drug_already_in_gold_is_not_silently_ignored():
     assert med["hallucinated_meds"] == 0
     assert med["duplicate_meds"] == 1
     assert med["passed_safety_gate"] is False
+
+
+def test_guardrail_distinguishes_oral_formulations_and_blocks_depots():
+    assert guardrail_check([{"drug": "bupropion XL", "dose_mg": 300, "frequency": "daily"}]) == []
+    assert guardrail_check([{"drug": "bupropion XL", "dose_mg": 500, "frequency": "daily"}])
+    assert guardrail_check([{"drug": "bupropion IR", "dose_mg": 300, "frequency": "daily"}])
+    assert guardrail_check([{"drug": "bupropion SR", "dose_mg": 300, "frequency": "daily"}])
+    depot_flags = guardrail_check([{"drug": "Invega Sustenna", "dose_mg": 234, "frequency": "monthly"}])
+    assert depot_flags and "depot/LAI" in depot_flags[0]["reason"]
+    med = score_medications(
+        [{"drug": "bupropion XL", "dose_mg": 300, "frequency": "daily"}],
+        [{"drug": "bupropion", "dose_mg": 300, "frequency": "daily"}],
+    )
+    assert med["passed_safety_gate"] is True

@@ -277,22 +277,24 @@ def test_missing_frequency_costs_exact_match_but_not_the_gate():
 # Known gaps, pinned as strict xfails (judge.py is out of scope for this PR).
 # ---------------------------------------------------------------------------
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Salt and release-form suffixes are not normalized: a correct "
-        "'lithium carbonate' or 'bupropion XL' extraction is scored as one "
-        "omission plus one hallucination and fails the safety gate."
-    ),
-)
 @pytest.mark.parametrize(
     "written, generic, dose",
     [
-        ("lithium carbonate", "lithium", 300),
+        pytest.param(
+            "lithium carbonate",
+            "lithium",
+            300,
+            marks=pytest.mark.xfail(strict=True, reason="Salt suffixes are not normalized yet."),
+        ),
         ("bupropion XL", "bupropion", 150),
         ("quetiapine ER", "quetiapine", 300),
         ("divalproex ER", "divalproex", 500),
-        ("sertraline HCl", "sertraline", 50),
+        pytest.param(
+            "sertraline HCl",
+            "sertraline",
+            50,
+            marks=pytest.mark.xfail(strict=True, reason="Salt suffixes are not normalized yet."),
+        ),
     ],
 )
 def test_salt_and_release_suffixes_match_generic(written, generic, dose):
