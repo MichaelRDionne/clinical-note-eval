@@ -1,6 +1,6 @@
 # clinical-note-eval
 
-A psychiatric nurse practitioner’s eval for LLM extraction from visit notes. The gold labels and the rubric *are* the product: a reworded-but-correct problem passes; **a wrong dose is a hard fail**. 40 synthetic psychiatric notes (cases 1–10 authored by a board-certified PMHNP; cases 11–40 synthetic expansion). No PHI.
+A psychiatric nurse practitioner’s eval for LLM extraction from visit notes. The gold labels and the rubric *are* the product: a reworded-but-correct problem passes; **a wrong dose is a hard fail**. 40 synthetic psychiatric notes (cases 1–10 authored by a board-certified PMHNP; cases 11–40 synthetic expansion). All 40 notes are fully fictional and written from scratch — none are adapted from or modeled on real patients. No PHI.
 
 On the live run, both models got every milligram right. They lost points on wording.
 
