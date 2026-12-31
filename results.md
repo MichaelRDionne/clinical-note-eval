@@ -2,8 +2,7 @@
 
 Run `20260817T044820Z` over 10 synthetic cases.
 
-Transport: Claude Code CLI on a logged-in Max plan (`haiku` / `sonnet` aliases).
-No `ANTHROPIC_API_KEY` was present on this machine. `python run_eval.py` (Anthropic SDK) was not used.
+Historical v0.1 run collected via an interactive local Anthropic CLI session (`haiku` / `sonnet` aliases) without `ANTHROPIC_API_KEY`. `python run_eval.py` (Anthropic SDK) was not used; the expanded 40-case suite has not yet been executed via the multi-provider API runner (see [`docs/model-provenance.md`](docs/model-provenance.md)).
 
 | Model | Problem-list F1 | Med extraction (exact) | Dose errors | Guardrail flags | p50 latency |
 |---|---|---|---|---|---|
@@ -13,6 +12,6 @@ No `ANTHROPIC_API_KEY` was present on this machine. `python run_eval.py` (Anthro
 **Dose errors** are the highest-severity failure in the rubric (a wrong mg value). 
 **Guardrail flags** are doses outside a plausible range, or a drug with no range on file, caught independent of accuracy.
 
-Cost is omitted: CLI-on-Max has no per-token bill on this run.
+Cost is omitted: no per-token API key billing applied to this interactive CLI run.
 
 Full per-call audit trail: `runs/20260817T044820Z.jsonl` (gitignored).

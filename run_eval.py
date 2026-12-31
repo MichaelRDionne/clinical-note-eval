@@ -22,12 +22,15 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from src import guardrail, judge  # noqa: E402
 
-MODELS = ["claude-haiku-4-5", "claude-sonnet-5"]
+MODELS = ["claude-haiku-4-5-20251001"]
 
-# Published $/1M tokens (input, output). Update from platform.claude.com/pricing.
+# Published $/1M tokens (input, output). Verify against provider pricing pages before live runs.
 PRICE = {
-    "claude-haiku-4-5": (1.00, 5.00),
-    "claude-sonnet-5": (3.00, 15.00),
+    "claude-haiku-4-5-20251001": (1.00, 5.00),
+    "gpt-4.1": (2.00, 8.00),
+    "gpt-4.1-mini": (0.40, 1.60),
+    "gpt-4o": (2.50, 10.00),
+    "o4-mini": (1.10, 4.40),
 }
 
 ROOT = Path(__file__).parent

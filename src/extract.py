@@ -92,7 +92,7 @@ def _extract_openai(note: str, model: str) -> tuple[dict, dict]:
 
 def _extract_gemini(note: str, model: str) -> tuple[dict, dict]:
     api_key = os.environ["GEMINI_API_KEY"]
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "systemInstruction": {"parts": [{"text": _SYSTEM}]},
         "contents": [{"role": "user", "parts": [{"text": note}]}],
@@ -103,6 +103,7 @@ def _extract_gemini(note: str, model: str) -> tuple[dict, dict]:
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
+    req.add_unredirected_header("x-goog-api-key", api_key)
     start = time.monotonic()
     with urllib.request.urlopen(req, timeout=60) as resp:
         data = json.loads(resp.read().decode("utf-8"))
